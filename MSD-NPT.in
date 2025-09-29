@@ -1,0 +1,50 @@
+# ---------- Initialization ----------
+variable        a loop 7 pad
+variable        b equal $a-1
+variable        f equal $b*100
+variable        t equal 600+$f
+
+log             log$t.lammps
+
+units           metal
+boundary        p p p
+atom_style      atomic
+
+# ---------- Read initial structure ----------
+read_data       Li2S.data
+
+# ---------- Masses ----------
+mass            1 6.94       # Li
+mass            2 32.06      # S
+
+# ---------- DeepMD pair style ----------
+pair_style      deepmd ./frozen_model-0.pb ./frozen_model-1.pb ./frozen_model-2.pb ./frozen_model-3.pb out_freq 100 out_file model_devi$t.out
+pair_coeff      * *
+
+# ---------- Energy minimization ----------
+min_style       cg
+min_modify      dmax 0.1 line quadratic
+minimize        1.0e-6 1.0e-8 10000 100000
+write_data      Li2S.min$t.data   # 可选：写出最小化后结构
+
+# ---------- Velocity initialization ----------
+velocity        all create $t 23456789 mom yes rot no dist gaussian
+
+# ---------- NPT dynamics ----------
+fix             1 all npt temp $t $t 0.1 iso 0 0 0.5
+timestep        0.001
+
+# ---------- Thermo output ----------
+thermo_style    custom step temp pe ke etotal press density lx ly lz vol
+thermo          100
+
+# ---------- Run dynamics ----------
+run             500000
+
+# ---------- Write final structure ----------
+write_data      Li2S.data$t
+
+# ---------- Loop control ----------
+clear
+next            a
+jump            Li2S.in
